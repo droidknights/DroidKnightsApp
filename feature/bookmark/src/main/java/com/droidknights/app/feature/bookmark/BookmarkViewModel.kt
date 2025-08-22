@@ -1,11 +1,10 @@
 package com.droidknights.app.feature.bookmark
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.droidknights.app.core.domain.session.usecase.api.DeleteBookmarkedSessionUseCase
 import com.droidknights.app.core.domain.session.usecase.api.GetBookmarkedSessionsUseCase
 import com.droidknights.app.core.model.session.Session
-import com.droidknights.app.core.router.api.Navigator
+import com.droidknights.app.core.ui.BaseViewModel
 import com.droidknights.app.feature.bookmark.model.BookmarkItemUiState
 import com.droidknights.app.feature.bookmark.model.BookmarkUiState
 import com.droidknights.app.feature.session.api.RouteSession
@@ -13,9 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -29,12 +26,8 @@ import javax.inject.Inject
 @HiltViewModel
 class BookmarkViewModel @Inject constructor(
     private val getBookmarkedSessionsUseCase: GetBookmarkedSessionsUseCase,
-    private val deleteBookmarkedSessionUseCase: DeleteBookmarkedSessionUseCase,
-    private val navigator: Navigator,
-) : ViewModel() {
-
-    private val _errorFlow = MutableSharedFlow<Throwable>()
-    val errorFlow = _errorFlow.asSharedFlow()
+    private val deleteBookmarkedSessionUseCase: DeleteBookmarkedSessionUseCase
+) : BaseViewModel() {
 
     private val _bookmarkUiState = MutableStateFlow<BookmarkUiState>(BookmarkUiState.Loading)
     val bookmarkUiState = _bookmarkUiState.asStateFlow()
@@ -74,7 +67,7 @@ class BookmarkViewModel @Inject constructor(
                     }
                 }
             }.catch { throwable ->
-                _errorFlow.emit(throwable)
+                internalErrorFlow.emit(throwable)
             }.collect { _bookmarkUiState.value = it }
         }
     }
@@ -123,7 +116,7 @@ class BookmarkViewModel @Inject constructor(
                 state.copy(selectedSessionIds = persistentSetOf())
             }
         }.catch { throwable ->
-            _errorFlow.emit(throwable)
+            internalErrorFlow.emit(throwable)
         }.launchIn(viewModelScope)
     }
 
@@ -132,10 +125,8 @@ class BookmarkViewModel @Inject constructor(
         if (state !is BookmarkUiState.Success || state.isEditMode) {
             return
         }
-        viewModelScope.launch {
-            navigator.navigate(
-                route = RouteSession(sessionId = session.id),
-            )
-        }
+        navigateTo(
+            route = RouteSession(sessionId = session.id)
+        )
     }
 }
